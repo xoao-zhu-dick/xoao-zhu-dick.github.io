@@ -1,0 +1,59 @@
+{
+  "site": {
+    "name": "白术麦集团",
+    "description": "这家虚拟公司的官方网站。UP主视频中的软件、追加包...",
+    "url": "./"
+  },
+  "articles": [
+    {
+      "id": "jsrt-steam-loco",
+      "title": "JSRT蒸汽机车",
+      "file": "jsrt-steam-loco.html",
+      "date": "2024-08-22",
+      "author": "小猪迪克",
+      "tags": ["追加包"],
+      "summary": "介绍 来自白术麦交通游戏公司的委托，向白术麦集团定制货运客运车头各一节。货运（鸭子）型蒸汽机车与客运（双头）型蒸汽机车，同时满足载客与货运需求。",
+      "image": "media/gallery/2024-08-21_23.47.12-thumbnail.png"
+    },
+    {
+      "id": "bai-shu-mai-diet-yi-hao",
+      "title": "百术买地铁一号线",
+      "file": "bai-shu-mai-diet-yi-hao.html",
+      "date": "2024-08-18",
+      "author": "小猪迪克",
+      "tags": ["追加包"],
+      "summary": "百术买地铁一号线路追加包，包含全线车站、信号机与车辆配置说明。",
+      "image": "media/gallery12/2024-08-18_17.33.18-thumbnail.png"
+    },
+    {
+      "id": "bai-shu-mai-shi-xin-hao-ji",
+      "title": "百术买十字信号机",
+      "file": "bai-shu-mai-shi-xin-hao-ji.html",
+      "date": "2024-08-15",
+      "author": "小猪迪克",
+      "tags": ["追加包"],
+      "summary": "十字口专用信号机模型，适配百术买路网标准。",
+      "image": "media/gallery12/2024-08-18_18.43.01-thumbnail.png"
+    },
+    {
+      "id": "jian-mo-shui-shan-4",
+      "title": "简模水山4",
+      "file": "jian-mo-shui-shan-4.html",
+      "date": "2024-07-30",
+      "author": "小猪迪克",
+      "tags": ["软件"],
+      "summary": "简模水山第四版软件资源包，含场景与配置。",
+      "image": ""
+    },
+    {
+      "id": "zhong-guo-tie-lu-huo-che-che-xiang",
+      "title": "中国铁路货车车厢",
+      "file": "zhong-guo-tie-lu-huo-che-che-xiang.html",
+      "date": "2024-07-12",
+      "author": "小猪迪克",
+      "tags": ["追加包"],
+      "summary": "中国铁路系列货车车厢模型合集。",
+      "image": "media/Bai-Shu-Mai-Jiao-Tong-You-Xi-Gong-Si.png"
+    }
+  ]
+}

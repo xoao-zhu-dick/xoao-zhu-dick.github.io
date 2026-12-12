@@ -1,0 +1,210 @@
+/**
+ * 白术麦集团 - 文章自动识别与渲染
+ *
+ * 机制：
+ *  1. 文章以静态文件形式存放在 articles/ 目录下，
+ *     每篇文章是一个独立的 .html 文件（可内嵌数据），
+ *     或者由 articles/manifest.json 统一描述。
+ *  2. 页面加载时 fetch('articles/manifest.json')，
+ *     自动按日期倒序渲染文章列表到 .posts 容器。
+ *  3. 标签页 fetch 后按 tag 过滤。
+ *  4. 新增文章只需在 manifest.json 追加一条记录，
+ *     首页 index.html 与标签页 tags/*.html 自动识别，无需改动。
+ *
+ * manifest.json 结构：
+ * {
+ *   "site": { "name": "白术麦集团", "url": "./" },
+ *   "articles": [
+ *     {
+ *       "id": "jsrt-steam-loco",
+ *       "title": "JSRT蒸汽机车",
+ *       "file": "jsrt-steam-loco.html",
+ *       "date": "2024-08-22",
+ *       "author": "小猪迪克",
+ *       "tags": ["追加包"],
+ *       "summary": "介绍 来自白术麦交通游戏公司...",
+ *       "image": "media/jsrt-steam-loco.png"
+ *     }
+ *   ]
+ * }
+ */
+
+(function () {
+  'use strict';
+
+  var MANIFEST_URL = 'articles/manifest.json';
+
+  /* 读取内联 manifest（用于 file:// 直接打开时无 fetch 的场景）。
+     在页面 <head> 里加一段：<script type="application/json" id="manifest">{...}</script>
+     JS 会优先尝试 fetch，失败时回退到内联。 */
+  function readInlineManifest() {
+    var el = document.getElementById('manifest');
+    if (el && el.textContent) {
+      try { return JSON.parse(el.textContent); } catch (e) { /* fall through */ }
+    }
+    return null;
+  }
+
+  /* ---------- 工具 ---------- */
+
+  function fmtDate(iso) {
+    if (!iso) return '';
+    var d = new Date(iso + 'T00:00:00');
+    if (isNaN(d.getTime())) return iso;
+    var months = ['一月','二月','三月','四月','五月','六月','七月','八月','九月','十月','十一月','十二月'];
+    return months[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear();
+  }
+
+  /* ---------- 渲染文章卡片 ---------- */
+
+  function renderPostCard(article) {
+    var el = document.createElement('article');
+    el.className = 'post';
+
+    var tagsHtml = (article.tags || []).map(function (t) {
+      return '<a href="tags/' + encodeURIComponent(t) + '/" class="invert">' + escapeHtml(t) + '</a>';
+    }).join('');
+
+    var imageHtml = article.image
+      ? '<img loading="lazy" src="' + escapeHtml(article.image) + '" alt="' + escapeHtml(article.title) + '" class="post__image--full" style="margin-top:calc(var(--baseline)*4)">'
+      : '';
+
+    el.innerHTML =
+      '<header>' +
+        '<h2 class="h1 post__title"><a href="articles/' + escapeHtml(article.file) + '">' + escapeHtml(article.title) + '</a></h2>' +
+        '<div class="post__meta">' +
+          '<time datetime="' + escapeHtml(article.date) + '" class="post__date">' + fmtDate(article.date) + '</time>' +
+          '<a href="authors/' + escapeHtml(slug(article.author)) + '/" class="post__author">' + escapeHtml(article.author) + '</a>' +
+        '</div>' +
+        (tagsHtml ? '<div class="post__tags">' + tagsHtml + '</div>' : '') +
+      '</header>' +
+      imageHtml +
+      '<div class="post__content"><p>' + escapeHtml(article.summary || '') + '</p>' +
+      '<a href="articles/' + escapeHtml(article.file) + '" class="read-more">阅读全文 →</a></div>';
+
+    return el;
+  }
+
+  function renderPostsList(container, articles) {
+    articles.slice().sort(function (a, b) {
+      return (b.date || '').localeCompare(a.date || '');
+    }).forEach(function (a) {
+      container.appendChild(renderPostCard(a));
+    });
+  }
+
+  /* ---------- 页面初始化 ---------- */
+
+  function loadManifest() {
+    return fetch(MANIFEST_URL)
+      .then(function (r) {
+        if (!r.ok) throw new Error('manifest http ' + r.status);
+        return r.json();
+      })
+      .catch(function (err) {
+        /* fetch 失败（如 file:// 协议 CORS 限制）→ 回退到内联 manifest */
+        var inline = readInlineManifest();
+        if (inline) return inline;
+        throw err;
+      });
+  }
+
+  function init() {
+    /* 图片加载动画 */
+    var imgs = document.querySelectorAll('img[loading]');
+    Array.prototype.forEach.call(imgs, function (img) {
+      if (img.complete && img.naturalWidth) {
+        img.classList.add('is-loaded');
+      } else {
+        img.addEventListener('load', function () { this.classList.add('is-loaded'); });
+        img.addEventListener('error', function () { this.classList.add('is-loaded'); });
+      }
+    });
+
+    /* 移动端导航 */
+    var toggle = document.querySelector('.navbar__toggle');
+    if (toggle) {
+      toggle.addEventListener('click', function () {
+        var menu = document.querySelector('.navbar__menu');
+        if (menu) menu.classList.toggle('is-open');
+        toggle.setAttribute('aria-expanded', String(!toggle.getAttribute('aria-expanded') === 'true'));
+      });
+    }
+
+    /* 根据 data-page 属性渲染 */
+    var body = document.body;
+    var page = body.getAttribute('data-page');
+
+    if (page === 'home') {
+      loadManifest().then(function (m) {
+        var posts = document.querySelector('.posts');
+        if (posts && m.articles) renderPostsList(posts, m.articles);
+        /* 更新 logo */
+        if (m.site && m.site.name) {
+          var logo = document.querySelector('.logo');
+          if (logo) logo.textContent = m.site.name;
+        }
+      }).catch(function (e) {
+        console.error('manifest load failed:', e);
+        var posts = document.querySelector('.posts');
+        if (posts) posts.innerHTML = '<p style="color:hsla(var(--color),.5)">文章列表加载失败，请检查 articles/manifest.json</p>';
+      });
+    }
+
+    if (page === 'tag') {
+      var tag = body.getAttribute('data-tag');
+      loadManifest().then(function (m) {
+        var filtered = (m.articles || []).filter(function (a) {
+          return (a.tags || []).indexOf(tag) !== -1;
+        });
+        var posts = document.querySelector('.posts');
+        if (posts) renderPostsList(posts, filtered);
+        var h1 = document.querySelector('.tag-page-header h1');
+        if (h1) h1.textContent = tag + ' 标签';
+      }).catch(function (e) {
+        console.error('manifest load failed:', e);
+      });
+    }
+
+    if (page === 'article') {
+      /* 文章正文页：从 manifest 取标题/日期填充 */
+      loadManifest().then(function (m) {
+        var file = body.getAttribute('data-article');
+        var found = (m.articles || []).find(function (a) { return a.file === file; });
+        if (found) {
+          var title = document.querySelector('.post__title');
+          if (title) title.textContent = found.title;
+          var date = document.querySelector('.post__date');
+          if (date) date.textContent = fmtDate(found.date);
+          var author = document.querySelector('.post__author');
+          if (author) author.textContent = found.author || (m.site && m.site.name);
+          /* 标签 */
+          var tagsEl = document.querySelector('.post__tags');
+          if (tagsEl && found.tags) {
+            tagsEl.innerHTML = found.tags.map(function (t) {
+              return '<a href="tags/' + encodeURIComponent(t) + '/" class="invert">' + escapeHtml(t) + '</a>';
+            }).join('');
+          }
+        }
+      }).catch(function () {});
+    }
+  }
+
+  /* ---------- 辅助 ---------- */
+
+  function escapeHtml(s) {
+    if (s == null) return '';
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function slug(s) {
+    return (s || '').trim().toLowerCase().replace(/\s+/g, '-').replace(/[^\w-]/g, '');
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
