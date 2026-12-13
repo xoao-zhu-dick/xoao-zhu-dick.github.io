@@ -32,6 +32,11 @@
     var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
     return m ? MONTHS[+m[2] - 1] + ' ' + (+m[3]) + ', ' + m[1] + ' ' : '';
   }
+  function dateVal(d) {
+    if (!d) return 0;
+    var v = Date.parse(String(d).trim().replace(' ', 'T'));
+    return isNaN(v) ? 0 : v;
+  }
   // 当前页面所在目录，兼容站点部署在子目录（如 /push/l8n/）的情况
   function documentDir() {
     return location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
@@ -235,10 +240,14 @@
     });
   }
 
+  var artCache = {}, artData = {};
   function loadEntry(ent) {
-    if (/\.md$/i.test(ent.relPath)) return loadMd(ent.relPath);
-    if (/\.html?$/i.test(ent.relPath)) return loadHtmlMeta(ent.relPath);
-    return Promise.resolve(null);
+    if (!ent.relPath) return Promise.resolve(null);
+    if (!artCache[ent.relPath]) {
+      var job = /\.md$/i.test(ent.relPath) ? loadMd(ent.relPath) : /\.html?$/i.test(ent.relPath) ? loadHtmlMeta(ent.relPath) : Promise.resolve(null);
+      artCache[ent.relPath] = job.then(function (a) { artData[ent.relPath] = a; return a; });
+    }
+    return artCache[ent.relPath];
   }
 
   function articleHref(art) {
@@ -266,7 +275,7 @@
       return '<span class="badge-icon" title="' + esc(BADGE[b] || b) + '">' + ICON[key] +
         '<span class="sr-only">' + esc(BADGE[b] || b) + '</span></span>';
     }).join('');
-    var cat = art.tags[0] || '';
+    var cat = (art.tags && art.tags[0]) || '';
     var catSlug = CAT_SLUG[cat];
     var catHref = catSlug ? '#/articles/' + catSlug + '/' : '#/';
     return '<article class="post"><header>' +
@@ -282,27 +291,32 @@
     var home = sections.filter(function (s) { return s.label === '主页'; })[0] || sections[0];
     var groups = [['最近更新', []], ['推荐', []], ['', []]];
 
-    var jobs = [];
-    home.entries.forEach(function (ent) {
-      if (ent.marker === 'latest') {
-        jobs.push(Promise.resolve({ ent: ent, art: null }));
-        return;
-      }
-      jobs.push(loadEntry(ent).then(function (art) { return { ent: ent, art: art }; }));
+    // 全站文章池：用于 [latest] 取“真正最新”的一篇，并复用已加载结果
+    var pool = [];
+    sections.forEach(function (s) {
+      s.entries.forEach(function (e) {
+        if (e.relPath && pool.indexOf(e) === -1) pool.push(e);
+      });
     });
 
-    return Promise.all(jobs).then(function (loaded) {
-      var pool = loaded.filter(function (x) { return x.art; });
-      var newest = pool.slice().sort(function (a, b) {
-        return a.art.date < b.art.date ? 1 : -1;
-      })[0];
-      loaded.forEach(function (x) {
-        var art = x.art || (newest && newest.art);
-        if (!art) return;
+    var loads = pool.map(loadEntry);
+    home.entries.forEach(function (ent) {
+      if (!ent.marker) loads.push(loadEntry(ent));
+    });
+
+    return Promise.all(loads).then(function () {
+      // 解析 [latest]：全站最新
+      var allArts = pool.map(function (e) { return artData[e.relPath]; }).filter(Boolean);
+      var newest = allArts.sort(function (a, b) { return dateVal(b.date) - dateVal(a.date); })[0];
+
+      var rows = home.entries.map(function (ent) {
+        return { ent: ent, art: ent.marker ? newest : artData[ent.relPath] };
+      }).filter(function (x) { return x.art; });
+
+      rows.forEach(function (x) {
         var label = x.ent.badges.indexOf('important') > -1 ? '最近更新'
           : x.ent.badges.indexOf('recommend') > -1 ? '推荐' : '';
-        var g = groups.filter(function (G) { return G[0] === label; })[0];
-        g[1].push({ ent: x.ent, art: art });
+        groups.filter(function (G) { return G[0] === label; })[0][1].push(x);
       });
 
       var html = HERO;
@@ -330,8 +344,7 @@
     })).then(function (items) {
       items = items.filter(Boolean);
       if (sec.sortKey) {
-        var key = sec.sortKey === 'latest' ? 'date' : 'date';
-        items.sort(function (a, b) { return a.art[key] < b.art[key] ? 1 : -1; });
+        items.sort(function (a, b) { return dateVal(b.art.date) - dateVal(a.art.date); });
         if (sec.sortDir === 'order') items.reverse();
       } else if (sec.sortDir === 'reverse') {
         items.reverse();
