@@ -21,6 +21,8 @@
   .page__title svg{vertical-align:-.12em;margin-right:.35em}
   .post__tags .badge-icon{display:inline-flex;align-items:center;margin-left:.6em;color:inherit}
   .post__tags .badge-icon svg{width:1.1em;height:1.1em;vertical-align:-.18em}
+  /* 运行时插入的图片不会被主题的懒加载脚本处理，这里覆盖其透明起始状态 */
+  img[loading],.post__entry img,figure.post__image img{opacity:1}
 </style>
 <noscript><style>img[loading]{opacity:1}</style></noscript>
 </head>
