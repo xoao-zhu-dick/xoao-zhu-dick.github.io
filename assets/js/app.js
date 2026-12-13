@@ -494,7 +494,44 @@
     return h || '/';
   }
 
+  /* ---------- 显示设置 ---------- */
+  function initSettings() {
+    var root = document.documentElement;
+    var mq = window.matchMedia('(max-width: 42.75em)');
+    function read(key, fallback) {
+      try { return localStorage.getItem(key) || fallback; } catch (e) { return fallback; }
+    }
+    function applyFont() {
+      // 手机端强制默认字体，避免加载大体积自定义字体
+      root.setAttribute('data-font', mq.matches ? 'default' : read('l8n:font', 'xoao'));
+    }
+    root.setAttribute('data-theme', read('l8n:theme', 'dark'));
+    applyFont();
+
+    var themeBtn = document.querySelector('.js-theme');
+    if (themeBtn) {
+      themeBtn.addEventListener('click', function () {
+        var next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+        root.setAttribute('data-theme', next);
+        try { localStorage.setItem('l8n:theme', next); } catch (e) {}
+      });
+    }
+
+    var fontBtn = document.querySelector('.js-font');
+    if (fontBtn) {
+      fontBtn.addEventListener('click', function () {
+        var next = root.getAttribute('data-font') === 'xoao' ? 'default' : 'xoao';
+        try { localStorage.setItem('l8n:font', next); } catch (e) {}
+        applyFont();
+      });
+    }
+
+    if (mq.addEventListener) mq.addEventListener('change', applyFont);
+    else if (mq.addListener) mq.addListener(applyFont);
+  }
+
   function boot() {
+    initSettings();
     if (location.protocol === 'file:') {
       els.view.innerHTML = '<div class="page"><p>请通过本地服务器打开本页面，例如在站点目录执行 <code>python -m http.server</code>，' +
         '直接双击 html 文件时浏览器会禁止读取 md 与图片。</p></div>';
