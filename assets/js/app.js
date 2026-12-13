@@ -32,8 +32,11 @@
     var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
     return m ? MONTHS[+m[2] - 1] + ' ' + (+m[3]) + ', ' + m[1] + ' ' : '';
   }
-  function fetchText(url) {
-    return fetch(url, { cache: 'no-cache' }).then(function (r) {
+  // 当前页面所在目录，兼容站点部署在子目录（如 /push/l8n/）的情况
+  function documentDir() {
+    return location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
+  }
+  function fetchText(url) {    return fetch(url, { cache: 'no-cache' }).then(function (r) {
       if (!r.ok) throw new Error(r.status + ' ' + url);
       return r.text();
     });
@@ -346,19 +349,19 @@
     return loadMd(relPath).then(function (art) {
       var cat = art.tags[0] || '';
       var catSlug = CAT_SLUG[cat];
-      // 文章内相对图片/链接按 md 所在目录解析；.md 链接走单页路由
-      var base = '/' + ARTICLES + art.dir;
+      // 文章内相对图片/链接以“页面目录 + md 所在目录”为基准解析，子目录部署也成立
+      var base = documentDir() + ARTICLES + art.dir;
       var norm = function (u) { return u.replace(/\\/g, '/'); };
       var body = art.html
         .replace(/(src)="([^"]+)"/g, function (m, attr, url) {
           if (/^(https?:|data:|\/\/)/.test(url)) return m;
           var raw = norm(url);
-          return 'src="' + new URL(raw, location.origin + base).pathname + '" data-raw="' + raw + '"';
+          return 'src="' + new URL(raw, base).href + '" data-raw="' + raw + '"';
         })
         .replace(/(href)="([^"]+)"/g, function (m, attr, url) {
           if (/^(https?:|#|\/|mailto:)/.test(url)) return m;
-          var p = new URL(norm(url), location.origin + base).pathname;
-          return 'href="' + (/\.md$/i.test(p) ? '#' + p : p) + '"';
+          var p = new URL(norm(url), base).href;
+          return 'href="' + (/\.md$/i.test(p) ? '#' + new URL(p).pathname : p) + '"';
         });
       els.view.innerHTML = '<article class="post"><header>' +
         '<h1 class="post__title">' + esc(art.title) + '</h1>' +
@@ -377,12 +380,14 @@
   function attachImageFallback(container, base) {
     Array.prototype.forEach.call(container.querySelectorAll('img[data-raw]'), function (img) {
       var raw = img.getAttribute('data-raw');
+      var docDir = documentDir();
       var fromRoot = raw.replace(/^(\.\.\/)+/, '').replace(/^l8n\//, '');
+      var media = /(media\/.+)$/.exec(raw);
       var cands = [
-        new URL(raw, location.origin + base).pathname,
-        '/' + fromRoot,
-        '/' + raw.split('/').pop()
-      ].filter(function (v, i, a) { return a.indexOf(v) === i; });
+        new URL(raw, base).href,
+        new URL(fromRoot, docDir).href,
+        media ? new URL(media[1], docDir).href : ''
+      ].filter(function (v, i, a) { return v && a.indexOf(v) === i; });
       var idx = 0;
       img.addEventListener('error', function () {
         idx++;
@@ -409,6 +414,11 @@
   }
 
   function boot() {
+    if (location.protocol === 'file:') {
+      els.view.innerHTML = '<div class="page"><p>请通过本地服务器打开本页面，例如在站点目录执行 <code>python -m http.server</code>，' +
+        '直接双击 html 文件时浏览器会禁止读取 md 与图片。</p></div>';
+      return;
+    }
     fetchText(ARTICLES + 'sort.md').then(function (text) {
       var sections = parseSpec(text);
 
