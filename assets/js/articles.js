@@ -105,7 +105,7 @@
       var summaryEl = card.querySelector('.post__summary');
       var titleEl = card.querySelector('.post__title a');
       if (!summaryEl || !titleEl) return;
-      var file = (titleEl.getAttribute('href') || '').split('/').pop();
+      var file = (titleEl.getAttribute('href') || '').replace(/^articles\//, '');
       if (!file || file === '.') return;
       fetch('articles/' + encodeURIComponent(file))
         .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.text(); })
@@ -224,7 +224,7 @@
       /* 文章正文页：从 manifest 取标题/日期/主图填充，主图放到标题上方 */
       loadManifest().then(function (m) {
         var file = body.getAttribute('data-article');
-        var found = (m.articles || []).find(function (a) { return a.file === file; });
+        var found = (m.articles || []).find(function (a) { return a.file === file || a.file.indexOf(file) !== -1 || file.indexOf(a.file) !== -1; });
         if (found) {
           var title = document.querySelector('.post__title');
           if (title) title.textContent = found.title;
@@ -238,7 +238,7 @@
             if (art) {
               var img = document.createElement('img');
               img.loading = 'lazy';
-              img.src = found.image.startsWith('http') ? found.image : '../' + found.image;
+              img.src = found.image.startsWith('http') ? found.image : '/' + found.image;
               img.className = 'post__image--full';
               img.alt = found.title;
               var header = art.querySelector('header');
