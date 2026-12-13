@@ -156,10 +156,10 @@
             if (textNode && textNode.nodeType === 3) textNode.textContent = m.site.name;
           }
         }
-        /* logo 图片：manifest.logo 指定文件名（n4n 用 l8n-logo.jpg，i18n 用 i18n-logo.png） */
-        if (m.logo) {
+        /* logo 图片：manifest.site.logo 指定文件名（n4n 用 l8n-logo.jpg，i18n 用 i18n-logo.png） */
+        if (m.site && m.site.logo) {
           var logoImg = document.querySelector('.logo-img');
-          if (logoImg) logoImg.src = '/assets/logo/' + escapeHtml(m.logo);
+          if (logoImg) logoImg.src = '/assets/logo/' + escapeHtml(m.site.logo);
         }
       }).catch(function (e) {
         console.error('manifest load failed:', e);
