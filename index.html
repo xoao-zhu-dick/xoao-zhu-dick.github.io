@@ -8,10 +8,8 @@
 (function () {
   try {
     var root = document.documentElement;
-    var mobile = window.matchMedia('(max-width: 42.75em)').matches;
     root.setAttribute('data-theme', localStorage.getItem('l8n:theme') || 'dark');
-    // 手机端一律使用默认字体，避免下载体积较大的自定义字体
-    root.setAttribute('data-font', mobile ? 'default' : (localStorage.getItem('l8n:font') || 'xoao'));
+    root.setAttribute('data-font', localStorage.getItem('l8n:font') || 'xoao');
   } catch (e) {}
 })();
 </script>

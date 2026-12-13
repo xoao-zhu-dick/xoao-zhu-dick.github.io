@@ -20,5 +20,4 @@ html[data-theme="light"] ::selection{background:hsla(var(--accent),1);color:#fff
 .settings .icon-sun{display:none}
 html[data-theme="light"] .settings .icon-sun{display:block}
 html[data-theme="light"] .settings .icon-moon{display:none}
-@media all and (max-width:42.75em){.settings__font{display:none}}
 

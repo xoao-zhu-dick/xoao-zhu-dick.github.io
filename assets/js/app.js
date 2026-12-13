@@ -497,13 +497,11 @@
   /* ---------- 显示设置 ---------- */
   function initSettings() {
     var root = document.documentElement;
-    var mq = window.matchMedia('(max-width: 42.75em)');
     function read(key, fallback) {
       try { return localStorage.getItem(key) || fallback; } catch (e) { return fallback; }
     }
     function applyFont() {
-      // 手机端强制默认字体，避免加载大体积自定义字体
-      root.setAttribute('data-font', mq.matches ? 'default' : read('l8n:font', 'xoao'));
+      root.setAttribute('data-font', read('l8n:font', 'xoao'));
     }
     root.setAttribute('data-theme', read('l8n:theme', 'dark'));
     applyFont();
@@ -525,9 +523,6 @@
         applyFont();
       });
     }
-
-    if (mq.addEventListener) mq.addEventListener('change', applyFont);
-    else if (mq.addListener) mq.addListener(applyFont);
   }
 
   function boot() {
