@@ -17,9 +17,9 @@
 
   | 加载器   | 官方地址                               | 说明                                               |
   | :------- | :------------------------------------- | :------------------------------------------------- |
-  | Forge    | [https://files.minecraftforge.net/]https://files.minecraftforge.net/      | 选择对应 MC 版本，下载 MDK 压缩包                  |
-  | NeoForge | [https://neoforged.net/]https://neoforged.net/                 | 新版推荐，自带项目生成器，下载开发模板             |
-  | Fabric   | [https://fabricmc.net/develop/template/]https://fabricmc.net/develop/template/ | 在线模板生成器，填写版本、modid 后直接打包下载模板 |
+  | Forge    | [https://files.minecraftforge.net/](https://files.minecraftforge.net/)      | 选择对应 MC 版本，下载 MDK 压缩包                  |
+  | NeoForge | [https://neoforged.net/](https://neoforged.net/)                 | 新版推荐，自带项目生成器，下载开发模板             |
+  | Fabric   | [https://fabricmc.net/develop/template/](https://fabricmc.net/develop/template/) | 在线模板生成器，填写版本、modid 后直接打包下载模板 |
 
   1. Forge / NeoForge 传统叫法叫 **MDK**；Fabric 没有独立 MDK 包，用**在线模板生成器**，作用等价。
   2. 全部从以上官网获取，第三方网盘、不知名分流站存在病毒、篡改风险。

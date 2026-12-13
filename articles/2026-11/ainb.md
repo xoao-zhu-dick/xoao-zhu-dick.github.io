@@ -32,15 +32,15 @@ AI 已经是写 Minecraft 模组非常好用的辅助手段，不管是生成基
 
   ### **如果看不下去直接从这开始实践**
 
-  > ai开发mod参考：[https://www.bilibili.com/video/BV16Rjz6dE3U/]https://www.bilibili.com/video/BV16Rjz6dE3U/
+  > ai开发mod参考：[不用手写大量代码！AI Agent 一键制作我的世界模组 第1期](https://www.bilibili.com/video/BV16Rjz6dE3U/)
   >
   > 学完这个就差不多了
 
   不知道 mdk 是什么、怎么下载的看这篇：[Minecraft 模组开发通用流程教程](mdk.md)
 
-  > trae教程参考：[https://space.bilibili.com/2884629/lists/9694521?type=season]https://space.bilibili.com/2884629/lists/9694521?type=season
+  > trae教程参考：[oeasy教您玩转mc/neoforge插件开发](https://space.bilibili.com/2884629/lists/9694521?type=season)
   >
-  > up最喜欢的老师了，从小学就看他的视频了
+  > up最喜欢的老师，从小学就看他的视频了
 
   ## Trae 编写模组提示词注意事项
 
