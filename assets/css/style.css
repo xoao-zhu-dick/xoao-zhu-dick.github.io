@@ -1,10 +1,10 @@
 /* ============================================================
    白术麦集团 - 重构版样式
    风格复刻自 Publii 原站：深色紫灰背景 + 亮黄 accent
-   Comfortaa 正文 + Dancing Script 标题
+   正文 xoao_6886（TTF）+ Dancing Script 标题
    ============================================================ */
 
-@font-face{font-family:Comfortaa;src:url('/assets/fonts/comfortaa.woff2') format('woff2');font-weight:300 700;font-display:swap;font-style:normal}
+@font-face{font-family:'xoao_6886';src:url('/assets/fonts/xoao_6886_CVGTGRQP.ttf') format('truetype');font-weight:400 700;font-display:swap;font-style:normal}
 @font-face{font-family:'Dancing Script';src:url('/assets/fonts/dancingscript.woff2') format('woff2');font-weight:400 700;font-display:swap;font-style:normal}
 
 :root{
@@ -15,7 +15,7 @@
   --baseline:0.25rem;
   --gallery-gap:0.25rem;
   --transition:all 0.24s ease-out;
-  --body-font:'Comfortaa',sans-serif;
+  --body-font:'xoao_6886',sans-serif;
   --heading-font:'Dancing Script',cursive;
   --logo-font:var(--heading-font);
   --menu-font:var(--body-font);
