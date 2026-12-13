@@ -208,7 +208,10 @@ hr::after{
 }
 
 /* ---------- 头部 ---------- */
-.header{display:flex}
+.header{
+  display:flex;
+  padding-top:calc(var(--baseline) * 6);
+}
 @media all and (max-width:42.6875em){
   .header{justify-content:space-between;gap:10px}
 }

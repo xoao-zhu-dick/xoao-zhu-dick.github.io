@@ -79,7 +79,7 @@
         '</div>' +
         (tagsHtml ? '<div class="post__tags">' + tagsHtml + '</div>' : '') +
       '</header>' +
-      '<div class="post__content"><p>' + escapeHtml(article.summary || '') + '</p>' +
+      '<div class="post__content"><p class="post__summary">' + escapeHtml(article.summary || '') + '</p>' +
       '<a href="articles/' + escapeHtml(article.file) + '" class="read-more">阅读全文 →</a></div>';
 
     return el;
@@ -92,6 +92,38 @@
       return (b.date || '').localeCompare(a.date || '');
     }).forEach(function (a) {
       container.appendChild(renderPostCard(a));
+    });
+  }
+
+  /* 像搜索结果一样：抓取每篇文章 HTML 的 <meta name="description"> 作为摘要。
+     首页卡片先渲染 manifest 摘要占位，再异步用文章页真实 description 覆盖，
+     使"摘要"始终来自文章本身，不靠 manifest 手写。 */
+  function fetchSummaries(posts) {
+    if (!posts) return;
+    var cards = posts.querySelectorAll('article.post');
+    Array.prototype.forEach.call(cards, function (card) {
+      var summaryEl = card.querySelector('.post__summary');
+      var titleEl = card.querySelector('.post__title a');
+      if (!summaryEl || !titleEl) return;
+      var file = (titleEl.getAttribute('href') || '').split('/').pop();
+      if (!file || file === '.') return;
+      fetch('articles/' + encodeURIComponent(file))
+        .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.text(); })
+        .then(function (html) {
+          var doc = new DOMParser().parseFromString(html, 'text/html');
+          var meta = doc.querySelector('meta[name="description"]');
+          var text = meta ? meta.getAttribute('content') : '';
+          /* 回退：取正文第一个非标题段落 */
+          if (!text) {
+            var entry = doc.querySelector('.post__entry p, main p');
+            text = entry ? entry.textContent : '';
+          }
+          text = (text || '').replace(/\s+/g, ' ').trim();
+          /* 截断，像搜索摘要一样 */
+          if (text.length > 120) text = text.slice(0, 120).replace(/\s+$/, '') + '…';
+          if (text) summaryEl.textContent = text;
+        })
+        .catch(function () { /* 保留 manifest 摘要或空 */ });
     });
   }
 
@@ -146,8 +178,11 @@
     if (page === 'home') {
       loadManifest().then(function (m) {
         var posts = document.querySelector('.posts');
-        if (posts && m.articles) renderPostsList(posts, m.articles);
+        /* menu.md：主页只显示非旧版文章（legacy:true 不进主页），按日期倒序 */
+        var homeArticles = (m.articles || []).filter(function (a) { return !a.legacy; });
+        if (posts && homeArticles.length) renderPostsList(posts, homeArticles);
         bindImgFade(posts); /* 动态渲染的卡片图重新绑定淡入 */
+        fetchSummaries(posts); /* 像搜索结果一样：抓文章页 meta description 做摘要 */
         /* 更新 logo 文字（保留 img 子元素，不整段覆盖） */
         if (m.site && m.site.name) {
           var logoLink = document.querySelector('.logo');
@@ -177,6 +212,7 @@
         var posts = document.querySelector('.posts');
         if (posts) renderPostsList(posts, filtered);
         bindImgFade(posts);
+        fetchSummaries(posts); /* 标签页同样抓文章页 meta description */
         var h1 = document.querySelector('.tag-page-header h1');
         if (h1) h1.textContent = tag + ' 标签';
       }).catch(function (e) {
