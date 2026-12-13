@@ -16,6 +16,7 @@ file: | 文件位置
 file:[latest]{important}
 file:.old/jsrtzheng-qi-ji-che.html{recommend}
 # 追加包
+file:2026-11/test.md
 file:.old/jsrtzheng-qi-ji-che.html
 file:.old/bai-shu-mai-di-tie-yi-hao-xianyi-fei-qi.html
 file:.old/bai-shu-mai-shi-xin-hao-ji.html
