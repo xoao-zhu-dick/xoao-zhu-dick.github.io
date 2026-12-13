@@ -66,10 +66,11 @@
     }).join('');
 
     var imageHtml = article.image
-      ? '<img loading="lazy" src="' + escapeHtml(article.image) + '" alt="' + escapeHtml(article.title) + '" class="post__image--full" style="margin-top:calc(var(--baseline)*4)">'
+      ? '<img loading="lazy" src="' + escapeHtml(article.image) + '" alt="' + escapeHtml(article.title) + '" class="post__image--full">'
       : '';
 
     el.innerHTML =
+      imageHtml +
       '<header>' +
         '<h2 class="h1 post__title"><a href="articles/' + escapeHtml(article.file) + '">' + escapeHtml(article.title) + '</a></h2>' +
         '<div class="post__meta">' +
@@ -78,7 +79,6 @@
         '</div>' +
         (tagsHtml ? '<div class="post__tags">' + tagsHtml + '</div>' : '') +
       '</header>' +
-      imageHtml +
       '<div class="post__content"><p>' + escapeHtml(article.summary || '') + '</p>' +
       '<a href="articles/' + escapeHtml(article.file) + '" class="read-more">阅读全文 →</a></div>';
 
@@ -86,6 +86,8 @@
   }
 
   function renderPostsList(container, articles) {
+    /* 清空容器内原有占位元素（"加载中…" 等），再按日期倒序渲染 */
+    container.innerHTML = '';
     articles.slice().sort(function (a, b) {
       return (b.date || '').localeCompare(a.date || '');
     }).forEach(function (a) {
@@ -167,7 +169,7 @@
     }
 
     if (page === 'article') {
-      /* 文章正文页：从 manifest 取标题/日期填充 */
+      /* 文章正文页：从 manifest 取标题/日期/主图填充，主图放到标题上方 */
       loadManifest().then(function (m) {
         var file = body.getAttribute('data-article');
         var found = (m.articles || []).find(function (a) { return a.file === file; });
@@ -178,6 +180,19 @@
           if (date) date.textContent = fmtDate(found.date);
           var author = document.querySelector('.post__author');
           if (author) author.textContent = found.author || (m.site && m.site.name);
+          /* 主图放到标题上方（.post__title 的 header 之前） */
+          if (found.image) {
+            var art = document.querySelector('article.post');
+            if (art) {
+              var img = document.createElement('img');
+              img.loading = 'lazy';
+              img.src = found.image.startsWith('http') ? found.image : '../' + found.image;
+              img.className = 'post__image--full';
+              img.alt = found.title;
+              var header = art.querySelector('header');
+              if (header) art.insertBefore(img, header);
+            }
+          }
           /* 标签 */
           var tagsEl = document.querySelector('.post__tags');
           if (tagsEl && found.tags) {

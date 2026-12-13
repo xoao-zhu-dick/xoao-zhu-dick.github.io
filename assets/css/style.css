@@ -315,7 +315,8 @@ hr::after{
 
 .post__title{
   font-size:clamp(1.38rem, 1.38rem + .092 * (100vw - 20rem) / 50, 1.47rem);
-  margin-top:0;
+  margin:0;
+  padding-top:calc(var(--baseline) * 2);
 }
 .post__title a{
   color:hsla(var(--color),var(--alpha,1));
@@ -325,6 +326,13 @@ hr::after{
   text-decoration:underline;
 }
 
+/* 卡片内主图（放在标题上方） */
+.post__image--full{
+  display:block;
+  width:100%;
+  margin:0 0 calc(var(--baseline) * 4);
+  border:2px solid hsla(var(--accent),var(--alpha,1));
+}
 .post__meta{
   color:hsla(var(--color),var(--alpha,.5));
   font-size:.88rem;
@@ -356,19 +364,27 @@ hr::after{
 }
 
 .post__content{
-  margin-top:calc(var(--baseline) * 4);
+  margin-top:calc(var(--baseline) * 6);
+  padding-top:calc(var(--baseline) * 3);
+  border-top:1px solid hsla(var(--color),var(--alpha,.08));
   color:hsla(var(--color),var(--alpha,.8));
 }
 
-/* ---------- 文章页 ---------- */
+/* 文章正文页：标题与正文之间留空，主图放标题上 */
 .post-template .post__title{
   font-size:clamp(1.6rem, 1.6rem + .12 * (100vw - 20rem) / 50, 1.8rem);
+  margin-top:calc(var(--baseline) * 4);
+}
+.post-template .post__image--full{
+  margin:calc(var(--baseline) * 4) 0 calc(var(--baseline) * 4);
 }
 .post__entry{
-  margin-top:calc(var(--baseline) * 7.5);
+  margin-top:calc(var(--baseline) * 8);
+  padding-top:calc(var(--baseline) * 3);
+  border-top:1px solid hsla(var(--color),var(--alpha,.08));
   color:hsla(var(--color),var(--alpha,.88));
 }
-.post__entry>:first-child{margin-top:0}
+.post__entry>:first-child{margin-top:0;padding-top:0}
 
 /* ---------- 图片画廊 ---------- */
 .gallery{
