@@ -246,6 +246,12 @@ hr::after{
   font-family:var(--logo-font);
   font-size:1.3rem;
 }
+.logo-img{
+  height:calc(var(--navbar-height) - 10px);
+  width:auto;
+  object-fit:contain;
+  margin-right:8px;
+}
 
 .navbar{position:relative}
 @media all and (min-width:42.75em){

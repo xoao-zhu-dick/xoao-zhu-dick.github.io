@@ -111,9 +111,10 @@
       });
   }
 
-  function init() {
-    /* 图片加载动画 */
-    var imgs = document.querySelectorAll('img[loading]');
+  /* 绑定图片淡入：动态插入的卡片/主图需在渲染后重新调用 */
+  function bindImgFade(scope) {
+    var root = scope || document;
+    var imgs = root.querySelectorAll('img[loading]');
     Array.prototype.forEach.call(imgs, function (img) {
       if (img.complete && img.naturalWidth) {
         img.classList.add('is-loaded');
@@ -122,6 +123,11 @@
         img.addEventListener('error', function () { this.classList.add('is-loaded'); });
       }
     });
+  }
+
+  function init() {
+    /* 图片加载动画（静态 DOM 部分） */
+    bindImgFade(document);
 
     /* 移动端导航 */
     var toggle = document.querySelector('.navbar__toggle');
@@ -141,10 +147,19 @@
       loadManifest().then(function (m) {
         var posts = document.querySelector('.posts');
         if (posts && m.articles) renderPostsList(posts, m.articles);
-        /* 更新 logo */
+        bindImgFade(posts); /* 动态渲染的卡片图重新绑定淡入 */
+        /* 更新 logo 文字（保留 img 子元素，不整段覆盖） */
         if (m.site && m.site.name) {
-          var logo = document.querySelector('.logo');
-          if (logo) logo.textContent = m.site.name;
+          var logoLink = document.querySelector('.logo');
+          if (logoLink) {
+            var textNode = logoLink.childNodes[logoLink.childNodes.length - 1];
+            if (textNode && textNode.nodeType === 3) textNode.textContent = m.site.name;
+          }
+        }
+        /* logo 图片：manifest.logo 指定文件名（n4n 用 l8n-logo.jpg，i18n 用 i18n-logo.png） */
+        if (m.logo) {
+          var logoImg = document.querySelector('.logo-img');
+          if (logoImg) logoImg.src = '/assets/logo/' + escapeHtml(m.logo);
         }
       }).catch(function (e) {
         console.error('manifest load failed:', e);
@@ -161,6 +176,7 @@
         });
         var posts = document.querySelector('.posts');
         if (posts) renderPostsList(posts, filtered);
+        bindImgFade(posts);
         var h1 = document.querySelector('.tag-page-header h1');
         if (h1) h1.textContent = tag + ' 标签';
       }).catch(function (e) {
@@ -191,6 +207,7 @@
               img.alt = found.title;
               var header = art.querySelector('header');
               if (header) art.insertBefore(img, header);
+              bindImgFade(art); /* 动态主图重新绑定淡入 */
             }
           }
           /* 标签 */
