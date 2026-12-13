@@ -9,6 +9,13 @@
   var ARTICLES = 'articles/';
   var CAT_SLUG = { '追加包': 'addon', '软件': 'guide', '教程及软件': 'guide', '官方发文': 'notice', '发文': 'notice' };
   var BADGE = { important: '重要', recommend: '推荐' };
+  var ICON = {
+    latest: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
+    newest: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg>',
+    important: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l8.5 15.5h-17z"/><path d="M12 9.5v4M12 16.5h.01"/></svg>',
+    recommend: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.8l2.6 5.4 5.9.9-4.3 4.1 1 5.9L12 17.3l-5.2 2.8 1-5.9L3.5 10l5.9-.9z"/></svg>',
+  };
+  var BADGE_ICON = { important: 'important', recommend: 'recommend' };
   var MONTHS = ['一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月'];
   var HERO = '<div class="hero framed"><h1>HI,你来了</h1>' +
     '<p>这家虚拟公司的 <code>官方网站</code> 。这里面有UP提供的资源。</p>' +
@@ -251,7 +258,10 @@
 
   function card(art, badges) {
     var badgeHtml = (badges || []).map(function (b) {
-      return '<span class="invert">' + esc(BADGE[b] || b) + '</span>';
+      var key = BADGE_ICON[b];
+      if (!key) return '<span class="invert">' + esc(b) + '</span>';
+      return '<span class="badge-icon" title="' + esc(BADGE[b] || b) + '">' + ICON[key] +
+        '<span class="sr-only">' + esc(BADGE[b] || b) + '</span></span>';
     }).join('');
     var cat = art.tags[0] || '';
     var catSlug = CAT_SLUG[cat];
@@ -295,7 +305,10 @@
       var html = HERO;
       groups.forEach(function (G) {
         if (!G[1].length) return;
-        if (G[0]) html += '<div class="page__header"><h2 class="h2 page__title">' + G[0] + '</h2></div>';
+        if (G[0]) {
+          var icon = G[0] === '最近更新' ? ICON.latest : ICON.recommend;
+          html += '<div class="page__header"><h2 class="h2 page__title">' + icon + G[0] + '</h2></div>';
+        }
         html += '<div class="posts">' + G[1].map(function (x) {
           return card(x.art, x.ent.badges);
         }).join('') + '</div>';
@@ -335,13 +348,17 @@
       var catSlug = CAT_SLUG[cat];
       // 文章内相对图片/链接按 md 所在目录解析；.md 链接走单页路由
       var base = '/' + ARTICLES + art.dir;
+      var norm = function (u) { return u.replace(/\\/g, '/'); };
       var body = art.html
-        .replace(/(src)="(?!https?:|#|\/|data:)([^"]+)"/g, function (m, attr, url) {
-          return attr + '="' + new URL(url, location.origin + base).pathname + '"';
+        .replace(/(src)="([^"]+)"/g, function (m, attr, url) {
+          if (/^(https?:|data:|\/\/)/.test(url)) return m;
+          var raw = norm(url);
+          return 'src="' + new URL(raw, location.origin + base).pathname + '" data-raw="' + raw + '"';
         })
-        .replace(/(href)="(?!https?:|#|\/|mailto:)([^"]+)"/g, function (m, attr, url) {
-          var p = new URL(url, location.origin + base).pathname;
-          return attr + '="' + (/\.md$/i.test(p) ? '#' + p : p) + '"';
+        .replace(/(href)="([^"]+)"/g, function (m, attr, url) {
+          if (/^(https?:|#|\/|mailto:)/.test(url)) return m;
+          var p = new URL(norm(url), location.origin + base).pathname;
+          return 'href="' + (/\.md$/i.test(p) ? '#' + p : p) + '"';
         });
       els.view.innerHTML = '<article class="post"><header>' +
         '<h1 class="post__title">' + esc(art.title) + '</h1>' +
@@ -349,14 +366,36 @@
         '<span class="post__author">' + esc(SITE.author) + '</span></div>' +
         (cat ? '<div class="post__tags"><a href="#/articles/' + (catSlug || '') + '/" class="invert">' + esc(cat) + '</a></div>' : '') +
         '</header><div class="post__entry">' + body + '</div></article>';
+      attachImageFallback(els.view, base);
       document.title = art.title + ' - ' + SITE.title;
       nav(sections, catSlug || null);
       document.body.className = 'post-template';
     });
   }
 
-  function render404(sections) {
-    els.view.innerHTML = '<div class="page page--error"><div class="page__header">' +
+  // 图片兜底：按 md 目录解析失败时，再尝试站点根路径或去掉多余 ../、l8n/ 前缀
+  function attachImageFallback(container, base) {
+    Array.prototype.forEach.call(container.querySelectorAll('img[data-raw]'), function (img) {
+      var raw = img.getAttribute('data-raw');
+      var fromRoot = raw.replace(/^(\.\.\/)+/, '').replace(/^l8n\//, '');
+      var cands = [
+        new URL(raw, location.origin + base).pathname,
+        '/' + fromRoot,
+        '/' + raw.split('/').pop()
+      ].filter(function (v, i, a) { return a.indexOf(v) === i; });
+      var idx = 0;
+      img.addEventListener('error', function () {
+        idx++;
+        if (idx < cands.length) img.src = cands[idx];
+      });
+      if (img.complete && img.naturalWidth === 0) {
+        idx++;
+        if (idx < cands.length) img.src = cands[idx];
+      }
+    });
+  }
+
+  function render404(sections) {    els.view.innerHTML = '<div class="page page--error"><div class="page__header">' +
       '<h1 class="page__title page--error__title">404</h1><p class="h4">网址有误 或 已删除</p>' +
       '<p>这里没有你想要的东西</p><a href="#/" class="read-more">&#8592; 返回首页</a></div></div>';
     document.title = 'Error 404 - ' + SITE.title;
