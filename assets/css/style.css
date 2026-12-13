@@ -11,8 +11,9 @@ html[data-theme="light"] img{filter:brightness(1)}
 html[data-theme="light"] ::-moz-selection{background:hsla(var(--accent),1);color:#fff}
 html[data-theme="light"] ::selection{background:hsla(var(--accent),1);color:#fff}
 
-/* 右上角设置 */
-.settings{display:flex;align-items:center;gap:.45rem;margin-bottom:calc(var(--baseline) * 5)}
+/* 右上角设置：与站点标题同一行 */
+.header__logo{justify-content:space-between;align-items:center}
+.settings{display:flex;align-items:center;gap:.45rem;margin-bottom:0}
 .settings__btn{display:inline-flex;align-items:center;justify-content:center;width:2rem;height:2rem;padding:0;background:transparent;border:1px solid hsla(var(--color),.28);color:hsla(var(--color),1);cursor:pointer;transition:var(--transition)}
 .settings__btn:hover,.settings__btn:focus-visible{border-color:hsla(var(--accent),1);color:hsla(var(--accent),1);outline:none}
 .settings__btn svg{width:1.05rem;height:1.05rem;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
