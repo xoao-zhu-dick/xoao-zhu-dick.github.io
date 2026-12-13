@@ -1,0 +1,421 @@
+/*
+ * 运行时渲染器：读取 articles/sort.md 与 Markdown 原文，在浏览器里生成页面。
+ * 不生成任何 html 副本，改写 md 后在网页刷新即可看到效果。
+ */
+(function () {
+  'use strict';
+
+  var SITE = { title: '白术麦集团', author: '小猪迪克', url: 'https://xoao-zhu-dick.github.io' };
+  var ARTICLES = 'articles/';
+  var CAT_SLUG = { '追加包': 'addon', '软件': 'guide', '教程及软件': 'guide', '官方发文': 'notice', '发文': 'notice' };
+  var BADGE = { important: '重要', recommend: '推荐' };
+  var MONTHS = ['一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月'];
+  var HERO = '<div class="hero framed"><h1>HI,你来了</h1>' +
+    '<p>这家虚拟公司的 <code>官方网站</code> 。这里面有UP提供的资源。</p>' +
+    '<p>UP主视频中的软件、追加包...</p></div>';
+
+  var els = { view: document.getElementById('view'), nav: document.getElementById('site-nav') };
+
+  /* ---------- 工具 ---------- */
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function fmtDate(iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
+    return m ? MONTHS[+m[2] - 1] + ' ' + (+m[3]) + ', ' + m[1] + ' ' : '';
+  }
+  function fetchText(url) {
+    return fetch(url, { cache: 'no-cache' }).then(function (r) {
+      if (!r.ok) throw new Error(r.status + ' ' + url);
+      return r.text();
+    });
+  }
+
+  /* ---------- Markdown ---------- */
+  var codes;
+  function inline(text) {
+    codes = [];
+    var out = text.replace(/`([^`]+)`/g, function (_, c) {
+      codes.push(c);
+      return '\u0000' + (codes.length - 1) + '\u0000';
+    });
+    out = out.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)/g, function (_, alt, src, title) {
+      return '<img loading="lazy" src="' + src + '" alt="' + alt + '"' + (title ? ' title="' + title + '"' : '') + '>';
+    });
+    out = out.replace(/\[([^\]]+)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)/g, function (_, txt, href, title) {
+      return '<a href="' + href + '"' + (title ? ' title="' + title + '"' : '') + '>' + txt + '</a>';
+    });
+    out = out.replace(/\*\*\*(.+?)\*\*\*/g, '<strong><em>$1</em></strong>')
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>')
+      .replace(/~~(.+?)~~/g, '<del>$1</del>');
+    return out.replace(/\u0000(\d+)\u0000/g, function (_, i) { return '<code>' + codes[+i] + '</code>'; });
+  }
+
+  function mdToHtml(md) {
+    var lines = md.replace(/\r\n?/g, '\n').split('\n');
+    var out = [];
+    var i = 0;
+
+    while (i < lines.length) {
+      var line = lines[i];
+      if (/^\s*$/.test(line)) { i++; continue; }
+
+      var fence = /^\s*(```|~~~)\s*([\w-]*)\s*$/.exec(line);
+      if (fence) {
+        var buf = [];
+        i++;
+        while (i < lines.length && lines[i].trim().indexOf(fence[1]) !== 0) buf.push(lines[i++]);
+        i++;
+        out.push('<pre><code' + (fence[2] ? ' class="language-' + fence[2] + '"' : '') + '>' +
+          esc(buf.join('\n')) + '</code></pre>');
+        continue;
+      }
+
+      var h = /^(#{1,6})\s+(.*)$/.exec(line);
+      if (h) {
+        out.push('<h' + h[1].length + '>' + inline(h[2]) + '</h' + h[1].length + '>');
+        i++;
+        continue;
+      }
+
+      if (/^\s*([-*_])\1{2,}\s*$/.test(line)) { out.push('<hr>'); i++; continue; }
+
+      if (/^\s*>/.test(line)) {
+        var q = [];
+        while (i < lines.length && /^\s*>/.test(lines[i])) q.push(lines[i++].replace(/^\s*>\s?/, ''));
+        out.push('<blockquote><p>' + inline(q.join('\n')).replace(/\n/g, '<br>') + '</p></blockquote>');
+        continue;
+      }
+
+      if (/^\s*\|/.test(line) && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1] || '')) {
+        var cells = function (s) {
+          return s.trim().replace(/^\||\|$/g, '').split('|').map(function (c) { return c.trim(); });
+        };
+        var head = cells(line);
+        i += 2;
+        var rows = [];
+        while (i < lines.length && /^\s*\|/.test(lines[i])) rows.push(cells(lines[i++]));
+        out.push('<table><thead><tr>' + head.map(function (c) { return '<th>' + inline(c) + '</th>'; }).join('') +
+          '</tr></thead><tbody>' + rows.map(function (r) {
+            return '<tr>' + r.map(function (c) { return '<td>' + inline(c) + '</td>'; }).join('') + '</tr>';
+          }).join('') + '</tbody></table>');
+        continue;
+      }
+
+      if (/^\s*([-*+]|\d+\.)\s+/.test(line)) {
+        var ordered = /^\s*\d+\./.test(line);
+        var tag = ordered ? 'ol' : 'ul';
+        var items = [];
+        var cur = null;
+        while (i < lines.length && /^\s*([-*+]|\d+\.)\s+/.test(lines[i])) {
+          var m = /^(\s*)([-*+]|\d+\.)\s+(.*)$/.exec(lines[i]);
+          var body = inline(m[3]);
+          if (m[1].length >= 2 && cur) cur.sub.push(body);
+          else { cur = { body: body, sub: [] }; items.push(cur); }
+          i++;
+        }
+        out.push('<' + tag + '>' + items.map(function (it) {
+          return '<li>' + it.body + (it.sub.length
+            ? '<' + tag + '>' + it.sub.map(function (s) { return '<li>' + s + '</li>'; }).join('') + '</' + tag + '>'
+            : '') + '</li>';
+        }).join('') + '</' + tag + '>');
+        continue;
+      }
+
+      if (/^\s*<[a-zA-Z/]/.test(line)) {
+        var htmlBuf = [];
+        while (i < lines.length && !/^\s*$/.test(lines[i])) htmlBuf.push(lines[i++]);
+        out.push(htmlBuf.join('\n'));
+        continue;
+      }
+
+      var p = [];
+      while (i < lines.length && !/^\s*$/.test(lines[i])) p.push(lines[i++]);
+      var text = p.join('\n');
+      var only = /^!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)$/.exec(text.trim());
+      if (only) {
+        out.push('<figure class="post__image"><img loading="lazy" src="' + only[2] + '" alt="' + only[1] + '"></figure>');
+      } else {
+        out.push('<p>' + inline(text).replace(/\n/g, '<br>') + '</p>');
+      }
+    }
+    return out.join('\n');
+  }
+
+  /* ---------- sort.md ---------- */
+  function parseSpec(text) {
+    var clean = text.replace(/<!--[\s\S]*?-->/g, '');
+    var sections = [];
+    var cur = null;
+    clean.split('\n').forEach(function (line) {
+      var s = line.trim();
+      if (!s) return;
+      var h = /^#{1,6}\s+(.+)$/.exec(s);
+      if (h) {
+        var parts = h[1].split('|').map(function (x) { return x.trim(); });
+        cur = {
+          label: parts[0],
+          slug: parts[1] || CAT_SLUG[parts[0]] || parts[0].toLowerCase().replace(/[^a-z0-9]+/g, '-') ||
+            'section-' + (sections.length + 1),
+          sortKey: '', sortDir: 'order', entries: []
+        };
+        sections.push(cur);
+        return;
+      }
+      if (!cur) return;
+      var d = /^\[(\w*)\]-(\w+)$/.exec(s);
+      if (d) { cur.sortKey = d[1]; cur.sortDir = d[2]; return; }
+      var f = /^file:\s*(\S+?)\s*((?:\{\S+?\}\s*)*)$/.exec(s);
+      if (f) {
+        var badges = (f[2].match(/\{[^}]+\}/g) || []).map(function (b) { return b.slice(1, -1); });
+        if (f[1] === '[latest]') cur.entries.push({ marker: 'latest', badges: badges });
+        else cur.entries.push({ relPath: f[1].replace(/^\.\//, ''), badges: badges });
+      }
+    });
+    return sections;
+  }
+
+  /* ---------- 文章 ---------- */
+  function loadMd(relPath) {
+    return fetchText(ARTICLES + relPath).then(function (raw) {
+      var fm = /^---\n([\s\S]*?)\n---\n?/.exec(raw);
+      var data = {};
+      var body = raw;
+      if (fm) {
+        fm[1].split('\n').forEach(function (row) {
+          var kv = /^([\w-]+)\s*:\s*(.*)$/.exec(row.trim());
+          if (kv) data[kv[1]] = kv[2].replace(/^["']|["']$/g, '');
+        });
+        body = raw.slice(fm[0].length);
+      }
+      var h1 = /^#\s+(.+)$/m.exec(body);
+      var dir = relPath.replace(/[^/]+$/, '');
+      var plain = body.replace(/^#.*$/gm, ' ').replace(/[#>*`_~|]/g, ' ').replace(/\s+/g, ' ').trim();
+      return {
+        kind: 'md', relPath: relPath, dir: dir,
+        title: data.title || (h1 ? h1[1].trim() : relPath.split('/').pop().replace(/\.md$/, '')),
+        date: data.date || '',
+        tags: (data.tags || data.tag || '').split(/[,，\s]+/).filter(Boolean),
+        desc: data.summary || data.description || (plain.length > 180 ? plain.slice(0, 180) + '…' : plain),
+        html: mdToHtml(body.replace(/^#\s+.+\n?/, ''))
+      };
+    });
+  }
+
+  function loadHtmlMeta(relPath) {
+    return fetchText(ARTICLES + relPath).then(function (text) {
+      var doc = new DOMParser().parseFromString(text, 'text/html');
+      var pick = function (sel, attr) {
+        var el = doc.querySelector(sel);
+        return el ? (attr ? el.getAttribute(attr) : el.textContent.trim()) : '';
+      };
+      var desc = pick('meta[name="description"]', 'content') || '';
+      return {
+        kind: 'html', relPath: relPath, dir: relPath.replace(/[^/]+$/, ''),
+        title: pick('.post__title') || pick('title'),
+        date: pick('time[datetime]', 'datetime'),
+        tags: [pick('.post__tags a')].filter(Boolean),
+        desc: desc.length > 180 ? desc.slice(0, 180) + '…' : desc,
+        html: ''
+      };
+    }).catch(function () {
+      return { kind: 'html', relPath: relPath, dir: '', title: relPath, date: '', tags: [], desc: '', html: '' };
+    });
+  }
+
+  function loadEntry(ent) {
+    if (/\.md$/i.test(ent.relPath)) return loadMd(ent.relPath);
+    if (/\.html?$/i.test(ent.relPath)) return loadHtmlMeta(ent.relPath);
+    return Promise.resolve(null);
+  }
+
+  function articleHref(art) {
+    // 归档的 .html 是完整页面，直接跳转；md 走单页路由
+    if (art.kind === 'html') return ARTICLES + art.relPath;
+    return '#/articles/' + art.relPath;
+  }
+
+  /* ---------- 渲染 ---------- */
+  function nav(sections, active) {
+    if (!els.nav) return;
+    var html = '<li' + (active === 'home' ? ' class="active"' : '') +
+      '><a href="#/" target="_self">主页</a></li>';
+    sections.filter(function (s) { return s.label !== '主页'; }).forEach(function (s) {
+      html += '<li' + (active === s.slug ? ' class="active"' : '') +
+        '><a href="#/articles/' + s.slug + '/" target="_self">' + esc(s.label) + '</a></li>';
+    });
+    els.nav.innerHTML = html;
+  }
+
+  function card(art, badges) {
+    var badgeHtml = (badges || []).map(function (b) {
+      return '<span class="invert">' + esc(BADGE[b] || b) + '</span>';
+    }).join('');
+    var cat = art.tags[0] || '';
+    var catSlug = CAT_SLUG[cat];
+    var catHref = catSlug ? '#/articles/' + catSlug + '/' : '#/';
+    return '<article class="post"><header>' +
+      '<h2 class="h1 post__title"><a href="' + articleHref(art) + '">' + esc(art.title) + '</a></h2>' +
+      '<div class="post__meta"><time datetime="' + esc(art.date) + '" class="post__date">' + fmtDate(art.date) + '</time>' +
+      '<span class="post__author">' + esc(SITE.author) + '</span></div>' +
+      (cat ? '<div class="post__tags"><a href="' + catHref + '" class="invert">' + esc(cat) + '</a>' + badgeHtml + '</div>' : '') +
+      '</header><div class="post__content"><p>' + esc(art.desc) + '</p>' +
+      '<a href="' + articleHref(art) + '" class="read-more">阅读原文 &#8594;</a></div></article>';
+  }
+
+  function renderHome(sections) {
+    var home = sections.filter(function (s) { return s.label === '主页'; })[0] || sections[0];
+    var groups = [['最近更新', []], ['推荐', []], ['', []]];
+
+    var jobs = [];
+    home.entries.forEach(function (ent) {
+      if (ent.marker === 'latest') {
+        jobs.push(Promise.resolve({ ent: ent, art: null }));
+        return;
+      }
+      jobs.push(loadEntry(ent).then(function (art) { return { ent: ent, art: art }; }));
+    });
+
+    return Promise.all(jobs).then(function (loaded) {
+      var pool = loaded.filter(function (x) { return x.art; });
+      var newest = pool.slice().sort(function (a, b) {
+        return a.art.date < b.art.date ? 1 : -1;
+      })[0];
+      loaded.forEach(function (x) {
+        var art = x.art || (newest && newest.art);
+        if (!art) return;
+        var label = x.ent.badges.indexOf('important') > -1 ? '最近更新'
+          : x.ent.badges.indexOf('recommend') > -1 ? '推荐' : '';
+        var g = groups.filter(function (G) { return G[0] === label; })[0];
+        g[1].push({ ent: x.ent, art: art });
+      });
+
+      var html = HERO;
+      groups.forEach(function (G) {
+        if (!G[1].length) return;
+        if (G[0]) html += '<div class="page__header"><h2 class="h2 page__title">' + G[0] + '</h2></div>';
+        html += '<div class="posts">' + G[1].map(function (x) {
+          return card(x.art, x.ent.badges);
+        }).join('') + '</div>';
+      });
+      els.view.innerHTML = html;
+      document.title = SITE.title;
+      nav(sections, 'home');
+      document.body.className = 'home-template';
+    });
+  }
+
+  function renderCategory(sections, sec) {
+    var loaded = sec.entries.filter(function (e) { return !e.marker; });
+    return Promise.all(loaded.map(function (ent) {
+      return loadEntry(ent).then(function (art) { return art ? { ent: ent, art: art } : null; });
+    })).then(function (items) {
+      items = items.filter(Boolean);
+      if (sec.sortKey) {
+        var key = sec.sortKey === 'latest' ? 'date' : 'date';
+        items.sort(function (a, b) { return a.art[key] < b.art[key] ? 1 : -1; });
+        if (sec.sortDir === 'order') items.reverse();
+      } else if (sec.sortDir === 'reverse') {
+        items.reverse();
+      }
+      els.view.innerHTML = '<div class="page"><div class="page__header"><h1 class="h2 page__title">' +
+        esc(sec.label) + '</h1></div><div class="posts">' +
+        items.map(function (x) { return card(x.art, x.ent.badges); }).join('') + '</div></div>';
+      document.title = sec.label + ' - ' + SITE.title;
+      nav(sections, sec.slug);
+      document.body.className = 'page-template';
+    });
+  }
+
+  function renderArticle(sections, relPath) {
+    return loadMd(relPath).then(function (art) {
+      var cat = art.tags[0] || '';
+      var catSlug = CAT_SLUG[cat];
+      // 文章内相对图片/链接按 md 所在目录解析；.md 链接走单页路由
+      var base = '/' + ARTICLES + art.dir;
+      var body = art.html
+        .replace(/(src)="(?!https?:|#|\/|data:)([^"]+)"/g, function (m, attr, url) {
+          return attr + '="' + new URL(url, location.origin + base).pathname + '"';
+        })
+        .replace(/(href)="(?!https?:|#|\/|mailto:)([^"]+)"/g, function (m, attr, url) {
+          var p = new URL(url, location.origin + base).pathname;
+          return attr + '="' + (/\.md$/i.test(p) ? '#' + p : p) + '"';
+        });
+      els.view.innerHTML = '<article class="post"><header>' +
+        '<h1 class="post__title">' + esc(art.title) + '</h1>' +
+        '<div class="post__meta"><time datetime="' + esc(art.date) + '" class="post__date">' + fmtDate(art.date) + '</time>' +
+        '<span class="post__author">' + esc(SITE.author) + '</span></div>' +
+        (cat ? '<div class="post__tags"><a href="#/articles/' + (catSlug || '') + '/" class="invert">' + esc(cat) + '</a></div>' : '') +
+        '</header><div class="post__entry">' + body + '</div></article>';
+      document.title = art.title + ' - ' + SITE.title;
+      nav(sections, catSlug || null);
+      document.body.className = 'post-template';
+    });
+  }
+
+  function render404(sections) {
+    els.view.innerHTML = '<div class="page page--error"><div class="page__header">' +
+      '<h1 class="page__title page--error__title">404</h1><p class="h4">网址有误 或 已删除</p>' +
+      '<p>这里没有你想要的东西</p><a href="#/" class="read-more">&#8592; 返回首页</a></div></div>';
+    document.title = 'Error 404 - ' + SITE.title;
+    nav(sections, null);
+  }
+
+  /* ---------- 路由 ---------- */
+  function currentPath() {
+    var h = location.hash.replace(/^#/, '');
+    return h || '/';
+  }
+
+  function boot() {
+    fetchText(ARTICLES + 'sort.md').then(function (text) {
+      var sections = parseSpec(text);
+
+      function route() {
+        var p = currentPath();
+        window.scrollTo(0, 0);
+        var catMatch = /^\/articles\/([^/]+)\/?$/.exec(p);
+        var mdMatch = /^\/articles\/(.+\.[mM][dD])$/.exec(p);
+
+        if (p === '/' || p === '') return renderHome(sections);
+        if (mdMatch) {
+          return renderArticle(sections, mdMatch[1]).catch(function (e) {
+            if (/^404/.test(e.message)) return render404(sections);
+            throw e;
+          });
+        }
+        if (catMatch) {
+          var sec = sections.filter(function (s) { return s.slug === catMatch[1]; })[0];
+          if (sec) return renderCategory(sections, sec);
+        }
+        return render404(sections);
+      }
+
+      window.addEventListener('hashchange', function () {
+        Promise.resolve(route()).catch(function (e) {
+          els.view.innerHTML = '<div class="page"><p>加载失败：' + esc(e.message) + '</p></div>';
+        });
+      });
+
+      Promise.resolve(route()).catch(function (e) {
+        els.view.innerHTML = '<div class="page"><p>加载失败：' + esc(e.message) + '</p></div>';
+      });
+
+      // 导航就绪后再加载主题脚本，保证移动端菜单可用
+      var s = document.createElement('script');
+      s.src = 'assets/js/scripts.min.js';
+      s.onload = function () {
+        var cfg = document.createElement('script');
+        cfg.text = "window.publiiThemeMenuConfig={mobileMenuMode:'sidebar',animationSpeed:300,submenuWidth:'auto',doubleClickTime:500,mobileMenuExpandableSubmenus:true,relatedContainerForOverlayMenuSelector:'.top'};";
+        document.body.appendChild(cfg);
+      };
+      document.body.appendChild(s);
+    }).catch(function (e) {
+      els.view.innerHTML = '<div class="page"><p>无法读取 articles/sort.md：' + esc(e.message) + '</p></div>';
+    });
+  }
+
+  boot();
+})();
