@@ -33,6 +33,39 @@
   'use strict';
 
   var MANIFEST_URL = 'articles/manifest.json';
+  var MENU_URL = 'articles/menu.md';
+
+  /* 解析 menu.md：每个 "# 分类" 标题下的 "file：xxx.html" 行 = 该分类的文章列表。
+     主页取 # 主页 下的文件（占位行如 [latest id] 自动忽略），标签页取 # 标签名 下的文件。
+     新增文章：放进 articles/ 目录，在 menu.md 对应分类下加一行 "file：xxx.html" 即可。 */
+  function loadMenu() {
+    return fetch(MENU_URL)
+      .then(function (r) {
+        if (!r.ok) throw new Error('menu http ' + r.status);
+        return r.text();
+      })
+      .then(function (text) {
+        var sections = {};
+        var current = null;
+        text.split(/\r?\n/).forEach(function (line) {
+          var h = line.match(/^#\s+(\S[\s\S]*?)\s*$/);
+          if (h) {
+            current = h[1].trim();
+            sections[current] = [];
+            return;
+          }
+          if (current) {
+            var f = line.match(/file\s*[:：]\s*(\S+\.html)/i);
+            if (f) sections[current].push(f[1]);
+          }
+        });
+        return sections;
+      })
+      .catch(function (err) {
+        console.warn('menu.md load failed, fall back to manifest tags:', err);
+        return null;
+      });
+  }
 
   /* 读取内联 manifest（用于 file:// 直接打开时无 fetch 的场景）。
      在页面 <head> 里加一段：<script type="application/json" id="manifest">{...}</script>
@@ -176,14 +209,24 @@
     var page = body.getAttribute('data-page');
 
     if (page === 'home') {
-      loadManifest().then(function (m) {
+      /* 主页 + logo 都走 manifest；文章列表优先按 menu.md 的 "# 主页" 文件行渲染，
+         menu.md 不可用时回退到非 legacy 文章。 */
+      Promise.all([loadManifest(), loadMenu()]).then(function (res) {
+        var m = res[0], sections = res[1];
         var posts = document.querySelector('.posts');
-        /* menu.md：主页只显示非旧版文章（legacy:true 不进主页），按日期倒序 */
-        var homeArticles = (m.articles || []).filter(function (a) { return !a.legacy; });
-        if (posts && homeArticles.length) renderPostsList(posts, homeArticles);
-        bindImgFade(posts); /* 动态渲染的卡片图重新绑定淡入 */
-        fetchSummaries(posts); /* 像搜索结果一样：抓文章页 meta description 做摘要 */
-        /* 更新 logo 文字（保留 img 子元素，不整段覆盖） */
+        var list;
+        if (sections && sections['主页'] && sections['主页'].length) {
+          var files = sections['主页'];
+          list = (m.articles || []).filter(function (a) {
+            return files.indexOf(a.file) !== -1;
+          });
+        } else {
+          list = (m.articles || []).filter(function (a) { return !a.legacy; });
+        }
+        if (posts && list.length) renderPostsList(posts, list);
+        else if (posts) posts.innerHTML = '<p style="color:hsla(var(--color),.5)">暂无文章</p>';
+        bindImgFade(posts);
+        fetchSummaries(posts);
         if (m.site && m.site.name) {
           var logoLink = document.querySelector('.logo');
           if (logoLink) {
@@ -191,32 +234,45 @@
             if (textNode && textNode.nodeType === 3) textNode.textContent = m.site.name;
           }
         }
-        /* logo 图片：manifest.site.logo 指定文件名（n4n 用 l8n-logo.jpg，i18n 用 i18n-logo.png） */
         if (m.site && m.site.logo) {
           var logoImg = document.querySelector('.logo-img');
           if (logoImg) logoImg.src = '/assets/logo/' + escapeHtml(m.site.logo);
         }
       }).catch(function (e) {
-        console.error('manifest load failed:', e);
+        console.error('load failed:', e);
         var posts = document.querySelector('.posts');
-        if (posts) posts.innerHTML = '<p style="color:hsla(var(--color),.5)">文章列表加载失败，请检查 articles/manifest.json</p>';
+        if (posts) posts.innerHTML = '<p style="color:hsla(var(--color),.5)">文章列表加载失败</p>';
       });
     }
 
     if (page === 'tag') {
       var tag = body.getAttribute('data-tag');
-      loadManifest().then(function (m) {
-        var filtered = (m.articles || []).filter(function (a) {
-          return (a.tags || []).indexOf(tag) !== -1;
-        });
+      Promise.all([loadManifest(), loadMenu()]).then(function (res) {
+        var m = res[0], sections = res[1];
+        var filtered;
+        if (sections && sections[tag] && sections[tag].length) {
+          /* 按 menu.md 该分类下的 file 行取文章，按日期倒序（renderPostsList 内部排序） */
+          var files = sections[tag];
+          filtered = (m.articles || []).filter(function (a) {
+            return files.indexOf(a.file) !== -1;
+          });
+        } else {
+          /* menu.md 缺失/该分类无条目时回退到 manifest tags 过滤 */
+          filtered = (m.articles || []).filter(function (a) {
+            return (a.tags || []).indexOf(tag) !== -1;
+          });
+        }
         var posts = document.querySelector('.posts');
-        if (posts) renderPostsList(posts, filtered);
+        if (posts) {
+          if (filtered.length) renderPostsList(posts, filtered);
+          else posts.innerHTML = '<p style="color:hsla(var(--color),.5)">该分类暂无文章</p>';
+        }
         bindImgFade(posts);
-        fetchSummaries(posts); /* 标签页同样抓文章页 meta description */
+        fetchSummaries(posts);
         var h1 = document.querySelector('.tag-page-header h1');
         if (h1) h1.textContent = tag + ' 标签';
       }).catch(function (e) {
-        console.error('manifest load failed:', e);
+        console.error('load failed:', e);
       });
     }
 
