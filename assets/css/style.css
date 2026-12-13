@@ -3,7 +3,18 @@
 @font-face{font-family:"XoaoArticle";src:url("../dynamic/fonts/xoao/xoao.ttf") format("truetype");font-display:swap;font-style:normal;font-weight:400}
 /* 正文字体由 html[data-font] 控制，见文件末尾 */
 .post__entry code,.post__entry pre,.post__entry kbd{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
-html[data-font="xoao"] :where(.post__entry,.post__entry p,.post__entry li,.post__entry td,.post__entry th,.post__entry h2,.post__entry h3,.post__entry h4,.post__entry h5,.post__entry h6,.post__entry blockquote,.post__entry figcaption){font-family:"XoaoArticle",var(--body-font)}
+html[data-font="xoao"] .post__entry,
+html[data-font="xoao"] .post__entry p,
+html[data-font="xoao"] .post__entry li,
+html[data-font="xoao"] .post__entry td,
+html[data-font="xoao"] .post__entry th,
+html[data-font="xoao"] .post__entry h2,
+html[data-font="xoao"] .post__entry h3,
+html[data-font="xoao"] .post__entry h4,
+html[data-font="xoao"] .post__entry h5,
+html[data-font="xoao"] .post__entry h6,
+html[data-font="xoao"] .post__entry blockquote,
+html[data-font="xoao"] .post__entry figcaption{font-family:"XoaoArticle",var(--body-font)}
 
 /* 深浅色 */
 html[data-theme="light"]{--background:40,20%,97%;--color:248,11%,18%;--accent:25,88%,50%;--highlight-color:#B45309;--info-color:#1D4ED8;--success-color:#15803D;--warning-color:#B91C1C}

@@ -2,7 +2,7 @@
 
 本追加包面向 Minecraft Immersive Railroading 铁路爱好者，包含东风4系列经典内燃机车模型，还原 DF4B、DF4C、DF4D 三款热门机型，适合国铁场景复刻、货运线路、单机调车等场景搭建。你可以按需单独选购对应型号，也可以直接入手全家桶一次性集齐，用来丰富你的铁路编组。
 
-爱发电连接：https://ifdian.net/item/3cec896675e211f1957a52540025c377
+爱发电连接：[DF4型内燃机车](https://ifdian.net/item/3cec896675e211f1957a52540025c377)
 
 ![DF4型内燃机车](../../media/posts/16/8a306f33c22bcd0692e78497e7e4b4d4_w2560_h1369_s969.webp)
 ![DF4型内燃机车](../../media/posts/16/ceaff8f00c43967447dd9ee99a25b8ac_w2560_h1369_s617.webp)

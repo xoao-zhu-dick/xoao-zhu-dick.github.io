@@ -561,19 +561,16 @@
         });
       });
 
-      Promise.resolve(route()).catch(function (e) {
-        els.view.innerHTML = '<div class="page"><p>加载失败：' + esc(e.message) + '</p></div>';
-      });
-
-      // 导航就绪后再加载主题脚本，保证移动端菜单可用
-      var s = document.createElement('script');
-      s.src = 'assets/js/scripts.min.js';
-      s.onload = function () {
-        var cfg = document.createElement('script');
-        cfg.text = "window.publiiThemeMenuConfig={mobileMenuMode:'sidebar',animationSpeed:300,submenuWidth:'auto',doubleClickTime:500,mobileMenuExpandableSubmenus:true,relatedContainerForOverlayMenuSelector:'.top'};";
-        document.body.appendChild(cfg);
-      };
-      document.body.appendChild(s);
+      // 首屏导航渲染完成后再加载主题脚本，否则移动端菜单会拿到空的导航列表
+      Promise.resolve(route())
+        .catch(function (e) {
+          els.view.innerHTML = '<div class="page"><p>加载失败：' + esc(e.message) + '</p></div>';
+        })
+        .then(function () {
+          var s = document.createElement('script');
+          s.src = 'assets/js/scripts.min.js';
+          document.body.appendChild(s);
+        });
     }).catch(function (e) {
       els.view.innerHTML = '<div class="page"><p>无法读取 articles/sort.md：' + esc(e.message) + '</p></div>';
     });
