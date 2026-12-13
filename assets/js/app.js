@@ -5,7 +5,8 @@
 (function () {
   'use strict';
 
-  var SITE = { title: '白术麦集团', author: '小猪迪克', url: 'https://xoao-zhu-dick.github.io' };
+  var SITE = { title: '白术麦集团', author: '小猪迪克', url: 'https://xoao-zhu-dick.github.io',
+    repo: 'xoao-zhu-dick/xoao-zhu-dick.github.io', branch: 'l8n' };
   var ARTICLES = 'articles/';
   var CAT_SLUG = { '追加包': 'addon', '软件': 'guide', '教程及软件': 'guide', '官方发文': 'notice', '发文': 'notice' };
   var BADGE = { important: '重要', recommend: '推荐' };
@@ -36,6 +37,37 @@
     if (!d) return 0;
     var v = Date.parse(String(d).trim().replace(' ', 'T'));
     return isNaN(v) ? 0 : v;
+  }
+  function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+
+  // 用 GitHub 上该文件的最后一次提交时间作为“文件信息”，失败则回退到路径日期
+  var dateStore = {};
+  try { dateStore = JSON.parse(localStorage.getItem('l8n:dates') || '{}'); } catch (e) { dateStore = {}; }
+  var ghBlocked = false;
+  function saveDateStore() {
+    try { localStorage.setItem('l8n:dates', JSON.stringify(dateStore)); } catch (e) {}
+  }
+  function lastCommit(relPath) {
+    var hit = dateStore[relPath], now = Date.now();
+    if (hit && now - hit.t < 6 * 3600 * 1000) return Promise.resolve(hit);
+    if (ghBlocked) return Promise.resolve(null);
+    var url = 'https://api.github.com/repos/' + SITE.repo + '/commits?path=' +
+      encodeURIComponent(ARTICLES + relPath) + '&sha=' + SITE.branch + '&per_page=1';
+    return fetch(url).then(function (r) {
+      if (r.status === 403 || r.status === 429) { ghBlocked = true; return []; }
+      return r.ok ? r.json() : [];
+    }).then(function (list) {
+      var info = list && list[0] && list[0].commit && (list[0].commit.committer || list[0].commit.author);
+      var d = info ? new Date(info.date) : null;
+      if (!d || isNaN(d)) return null;
+      var rec = { date: d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()), stamp: d.getTime(), t: now };
+      dateStore[relPath] = rec;
+      saveDateStore();
+      return rec;
+    }).catch(function () { return null; });
+  }
+  function artTime(a) {
+    return (a && (a.stamp || dateVal(a.date))) || 0;
   }
   // 当前页面所在目录，兼容站点部署在子目录（如 /push/l8n/）的情况
   function documentDir() {
@@ -226,14 +258,16 @@
   }
 
   function loadMd(relPath) {
-    return fetchText(ARTICLES + relPath).then(function (raw) {
+    return Promise.all([fetchText(ARTICLES + relPath), lastCommit(relPath)]).then(function (res) {
+      var raw = res[0], git = res[1];
       // front matter 不再使用，存在时直接剥掉
       var body = raw.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '');
       var h1 = /^#\s+(.+)$/m.exec(body);
       return {
         kind: 'md', relPath: relPath, dir: relPath.replace(/[^/]+$/, ''),
         title: h1 ? h1[1].trim() : relPath.split('/').pop().replace(/\.md$/, ''),
-        date: dateFromPath(relPath),
+        date: (git && git.date) || dateFromPath(relPath),
+        stamp: (git && git.stamp) || dateVal(dateFromPath(relPath)),
         tags: [],
         desc: summaryOf(body.replace(/^#\s+.+\n?/, '')),
         html: mdToHtml(body.replace(/^#\s+.+\n?/, ''))
@@ -339,7 +373,7 @@
     return Promise.all(loads).then(function () {
       // 解析 [latest]：全站最新
       var allArts = pool.map(function (e) { return artData[e.relPath]; }).filter(Boolean);
-      var newest = allArts.sort(function (a, b) { return dateVal(b.date) - dateVal(a.date); })[0];
+      var newest = allArts.sort(function (a, b) { return artTime(b) - artTime(a); })[0];
 
       var rows = home.entries.map(function (ent) {
         return { ent: ent, art: ent.marker ? newest : artData[ent.relPath] };
@@ -348,7 +382,9 @@
       rows.forEach(function (x) {
         var label = x.ent.badges.indexOf('important') > -1 ? '最近更新'
           : x.ent.badges.indexOf('recommend') > -1 ? '推荐' : '';
-        groups.filter(function (G) { return G[0] === label; })[0][1].push(x);
+        var g = groups.filter(function (G) { return G[0] === label; })[0];
+        // [latest] 与显式列出的同一篇可能重合，同组内去重
+        if (!g[1].some(function (y) { return y.art.relPath === x.art.relPath; })) g[1].push(x);
       });
 
       var html = HERO;
@@ -376,7 +412,7 @@
     })).then(function (items) {
       items = items.filter(Boolean);
       if (sec.sortKey) {
-        items.sort(function (a, b) { return dateVal(b.art.date) - dateVal(a.art.date); });
+        items.sort(function (a, b) { return artTime(b.art) - artTime(a.art); });
         if (sec.sortDir === 'order') items.reverse();
       } else if (sec.sortDir === 'reverse') {
         items.reverse();
