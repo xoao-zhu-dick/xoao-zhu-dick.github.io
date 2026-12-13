@@ -1,9 +1,4 @@
----
-title: 【IR+RTM】南宁轨道交通追加包
-date: 2026-11-01
-tags: 追加包
-summary: 面向 Minecraft Immersive Railroading + Real Train Mod 的南宁轨道交通风格追加包，整合列车车辆、专用轨道与整套接触网构件。
----
+# 【IR+RTM】南宁轨道交通追加包
 
 本追加包面向 Minecraft Immersive Railroading + Real Train Mod 的铁路爱好者，以南宁轨道交通为参考风格制作。包里整合了列车车辆、多种专用轨道以及一整套接触网构件，能够满足地铁正线、隧道车站、车辆段、接触网架设等多种场景搭建需求。资源分为 IR 轨道与实体、RTM 接触网模型两大部分，构件种类齐全，方便你复刻城轨线路、打造细节饱满的轨道交通工程场景。
 

@@ -149,9 +149,13 @@
       var p = [];
       while (i < lines.length && !/^\s*$/.test(lines[i])) p.push(lines[i++]);
       var text = p.join('\n');
-      var only = /^!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)$/.exec(text.trim());
-      if (only) {
-        out.push('<figure class="post__image"><img loading="lazy" src="' + only[2] + '" alt="' + only[1] + '"></figure>');
+      var imgRe = /^!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)$/;
+      var allImg = p.length > 0 && p.every(function (l) { return imgRe.test(l.trim()); });
+      if (allImg) {
+        p.forEach(function (l) {
+          var m = imgRe.exec(l.trim());
+          out.push('<figure class="post__image"><img loading="lazy" src="' + m[2] + '" alt="' + m[1] + '"></figure>');
+        });
       } else {
         out.push('<p>' + inline(text).replace(/\n/g, '<br>') + '</p>');
       }
@@ -193,27 +197,45 @@
   }
 
   /* ---------- 文章 ---------- */
+  // 日期：优先文件名开头的 YYYY-MM-DD，其次路径里的 YYYY-MM
+  function dateFromPath(relPath) {
+    var file = relPath.split('/').pop();
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(file);
+    if (m) return m[1] + '-' + m[2] + '-' + m[3];
+    var d = /(\d{4})-(\d{2})/.exec(relPath);
+    return d ? d[1] + '-' + d[2] + '-01' : '';
+  }
+
+  // 摘要：直接截取正文第一段，不做额外加工
+  function summaryOf(body) {
+    var lines = body.split('\n');
+    var buf = [];
+    for (var i = 0; i < lines.length; i++) {
+      var s = lines[i].trim();
+      if (!s) { if (buf.length) break; continue; }
+      if (/^(#|>|\||-{3,}|```|!\[|<)/.test(s)) { if (buf.length) break; continue; }
+      if (/^([-*+]|\d+\.)\s+/.test(s)) { if (buf.length) break; continue; }
+      buf.push(s);
+    }
+    var text = buf.join(' ')
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/[*_`~]/g, '')
+      .replace(/\s+/g, ' ').trim();
+    return text.length > 120 ? text.slice(0, 120) + '…' : text;
+  }
+
   function loadMd(relPath) {
     return fetchText(ARTICLES + relPath).then(function (raw) {
-      var fm = /^---\n([\s\S]*?)\n---\n?/.exec(raw);
-      var data = {};
-      var body = raw;
-      if (fm) {
-        fm[1].split('\n').forEach(function (row) {
-          var kv = /^([\w-]+)\s*:\s*(.*)$/.exec(row.trim());
-          if (kv) data[kv[1]] = kv[2].replace(/^["']|["']$/g, '');
-        });
-        body = raw.slice(fm[0].length);
-      }
+      // front matter 不再使用，存在时直接剥掉
+      var body = raw.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '');
       var h1 = /^#\s+(.+)$/m.exec(body);
-      var dir = relPath.replace(/[^/]+$/, '');
-      var plain = body.replace(/^#.*$/gm, ' ').replace(/[#>*`_~|]/g, ' ').replace(/\s+/g, ' ').trim();
       return {
-        kind: 'md', relPath: relPath, dir: dir,
-        title: data.title || (h1 ? h1[1].trim() : relPath.split('/').pop().replace(/\.md$/, '')),
-        date: data.date || '',
-        tags: (data.tags || data.tag || '').split(/[,，\s]+/).filter(Boolean),
-        desc: data.summary || data.description || (plain.length > 180 ? plain.slice(0, 180) + '…' : plain),
+        kind: 'md', relPath: relPath, dir: relPath.replace(/[^/]+$/, ''),
+        title: h1 ? h1[1].trim() : relPath.split('/').pop().replace(/\.md$/, ''),
+        date: dateFromPath(relPath),
+        tags: [],
+        desc: summaryOf(body.replace(/^#\s+.+\n?/, '')),
         html: mdToHtml(body.replace(/^#\s+.+\n?/, ''))
       };
     });
@@ -250,6 +272,16 @@
     return artCache[ent.relPath];
   }
 
+  // 分类以 sort.md 为准：取文章所在的非“主页”区块名
+  function tagFor(sections, relPath) {
+    var label = '';
+    sections.forEach(function (s) {
+      if (label || s.label === '主页') return;
+      if (s.entries.some(function (e) { return e.relPath === relPath; })) label = s.label;
+    });
+    return label;
+  }
+
   function articleHref(art) {
     // 归档的 .html 是完整页面，直接跳转；md 走单页路由
     if (art.kind === 'html') return ARTICLES + art.relPath;
@@ -268,14 +300,14 @@
     els.nav.innerHTML = html;
   }
 
-  function card(art, badges) {
+  function card(art, badges, cat) {
     var badgeHtml = (badges || []).map(function (b) {
       var key = BADGE_ICON[b];
       if (!key) return '<span class="invert">' + esc(b) + '</span>';
       return '<span class="badge-icon" title="' + esc(BADGE[b] || b) + '">' + ICON[key] +
         '<span class="sr-only">' + esc(BADGE[b] || b) + '</span></span>';
     }).join('');
-    var cat = (art.tags && art.tags[0]) || '';
+    cat = cat || (art.tags && art.tags[0]) || '';
     var catSlug = CAT_SLUG[cat];
     var catHref = catSlug ? '#/articles/' + catSlug + '/' : '#/';
     return '<article class="post"><header>' +
@@ -327,7 +359,7 @@
           html += '<div class="page__header"><h2 class="h2 page__title">' + icon + G[0] + '</h2></div>';
         }
         html += '<div class="posts">' + G[1].map(function (x) {
-          return card(x.art, x.ent.badges);
+          return card(x.art, x.ent.badges, tagFor(sections, x.art.relPath));
         }).join('') + '</div>';
       });
       els.view.innerHTML = html;
@@ -351,7 +383,7 @@
       }
       els.view.innerHTML = '<div class="page"><div class="page__header"><h1 class="h2 page__title">' +
         esc(sec.label) + '</h1></div><div class="posts">' +
-        items.map(function (x) { return card(x.art, x.ent.badges); }).join('') + '</div></div>';
+        items.map(function (x) { return card(x.art, x.ent.badges, sec.label); }).join('') + '</div></div>';
       document.title = sec.label + ' - ' + SITE.title;
       nav(sections, sec.slug);
       document.body.className = 'page-template';
@@ -360,7 +392,7 @@
 
   function renderArticle(sections, relPath) {
     return loadMd(relPath).then(function (art) {
-      var cat = art.tags[0] || '';
+      var cat = tagFor(sections, relPath) || (art.tags && art.tags[0]) || '';
       var catSlug = CAT_SLUG[cat];
       // 文章内相对图片/链接以“页面目录 + md 所在目录”为基准解析，子目录部署也成立
       var base = documentDir() + ARTICLES + art.dir;
